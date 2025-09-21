@@ -1,0 +1,15 @@
+name: Contract Syntax Check
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Install Clarinet
+        run: |
+          wget -nv https://github.com/hirosystems/clarinet/releases/download/v1.8.0/clarinet-linux-x64-glibc.tar.gz
+          tar -xzf clarinet-linux-x64-glibc.tar.gz
+          chmod +x ./clarinet
+          echo "$(pwd)" >> $GITHUB_PATH
+      - name: Check contract syntax
+        run: clarinet check
