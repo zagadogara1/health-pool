@@ -121,7 +121,7 @@
         current-members: u0,
         total-reserves: u0,
         is-active: true,
-        created-at: block-height,
+        created-at: stacks-block-height,
         governance-threshold: governance-threshold,
         min-reserve-ratio: u20 ;; 20% minimum reserve ratio
       }
@@ -158,7 +158,7 @@
     (map-set pool-members
       { pool-id: pool-id, member: tx-sender }
       {
-        joined-at: block-height,
+        joined-at: stacks-block-height,
         premiums-paid: u0,
         last-payment: u0,
         is-active: true,
@@ -198,9 +198,9 @@
       { pool-id: pool-id, member: tx-sender, payment-id: payment-id }
       {
         amount: premium-amount,
-        payment-date: block-height,
-        period-start: block-height,
-        period-end: (+ block-height u2160) ;; 15 days coverage
+        payment-date: stacks-block-height,
+        period-start: stacks-block-height,
+        period-end: (+ stacks-block-height u2160) ;; 15 days coverage
       }
     )
     
@@ -209,7 +209,7 @@
       { pool-id: pool-id, member: tx-sender }
       (merge member-info {
         premiums-paid: (+ (get premiums-paid member-info) premium-amount),
-        last-payment: block-height
+        last-payment: stacks-block-height
       })
     )
     
@@ -262,9 +262,9 @@
         new-value: new-value,
         votes-for: u0,
         votes-against: u0,
-        voting-deadline: (+ block-height (var-get governance-voting-period)),
+        voting-deadline: (+ stacks-block-height (var-get governance-voting-period)),
         is-executed: false,
-        created-at: block-height
+        created-at: stacks-block-height
       }
     )
     
@@ -283,13 +283,13 @@
   )
     (asserts! (is-none existing-vote) err-already-voted)
     (asserts! (get is-active member-info) err-not-member)
-    (asserts! (< block-height (get voting-deadline proposal)) err-governance-period-active)
+    (asserts! (< stacks-block-height (get voting-deadline proposal)) err-governance-period-active)
     (asserts! (not (get is-executed proposal)) err-governance-period-active)
     
     ;; Record vote
     (map-set member-votes
       { proposal-id: proposal-id, member: tx-sender }
-      { vote: vote, voted-at: block-height }
+      { vote: vote, voted-at: stacks-block-height }
     )
     
     ;; Update proposal vote counts
@@ -314,7 +314,7 @@
     (total-votes (+ (get votes-for proposal) (get votes-against proposal)))
     (threshold-votes (/ (* (get current-members pool) (get governance-threshold pool)) u100))
   )
-    (asserts! (>= block-height (get voting-deadline proposal)) err-governance-period-active)
+    (asserts! (>= stacks-block-height (get voting-deadline proposal)) err-governance-period-active)
     (asserts! (not (get is-executed proposal)) err-governance-period-active)
     (asserts! (>= total-votes threshold-votes) err-insufficient-funds)
     (asserts! (> (get votes-for proposal) (get votes-against proposal)) err-unauthorized)
@@ -325,15 +325,12 @@
         { pool-id: pool-id }
         (merge pool { premium-amount: (get new-value proposal) })
       )
-      (if (is-eq (get proposal-type proposal) u2) ;; Coverage change - placeholder
-        (ok true)
-        (if (is-eq (get proposal-type proposal) u3) ;; Governance change
-          (map-set health-pools
-            { pool-id: pool-id }
-            (merge pool { governance-threshold: (get new-value proposal) })
-          )
-          (ok true)
+      (if (is-eq (get proposal-type proposal) u3) ;; Governance change
+        (map-set health-pools
+          { pool-id: pool-id }
+          (merge pool { governance-threshold: (get new-value proposal) })
         )
+        true ;; Coverage change - placeholder
       )
     )
     
@@ -411,7 +408,7 @@
   (match (map-get? pool-members { pool-id: pool-id, member: member })
     member-info (and 
       (get is-active member-info)
-      (> (+ (get last-payment member-info) u2160) block-height) ;; Coverage valid for 15 days
+      (> (+ (get last-payment member-info) u2160) stacks-block-height) ;; Coverage valid for 15 days
     )
     false
   )

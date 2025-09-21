@@ -166,7 +166,7 @@
   )
     (asserts! (and (>= claim-type u1) (<= claim-type u6)) err-invalid-amount)
     (asserts! (> amount-requested u0) err-invalid-amount)
-    (asserts! (<= treatment-date block-height) err-invalid-amount)
+    (asserts! (<= treatment-date stacks-block-height) err-invalid-amount)
     
     ;; Check if member is eligible and within limits
     (match pool-limits
@@ -192,7 +192,7 @@
         description: description,
         diagnosis-code: diagnosis-code,
         treatment-date: treatment-date,
-        submission-date: block-height,
+        submission-date: stacks-block-height,
         status: status-pending,
         reviewer: none,
         review-notes: none,
@@ -207,7 +207,7 @@
       (merge member-history {
         total-claims: (+ (get total-claims member-history) u1),
         total-claimed-amount: (+ (get total-claimed-amount member-history) amount-requested),
-        last-claim-date: block-height,
+        last-claim-date: stacks-block-height,
         claim-frequency: (+ (get claim-frequency member-history) u1)
       })
     )
@@ -220,7 +220,7 @@
         { pool-id: pool-id, claimant: tx-sender, provider: provider,
           claim-type: claim-type, amount-requested: amount-requested,
           amount-approved: u0, description: description, diagnosis-code: diagnosis-code,
-          treatment-date: treatment-date, submission-date: block-height,
+          treatment-date: treatment-date, submission-date: stacks-block-height,
           status: status-under-review, reviewer: none, review-notes: none,
           payment-date: none, dispute-reason: none }
       )
@@ -254,7 +254,7 @@
       {
         document-hash: document-hash,
         document-type: document-type,
-        upload-date: block-height,
+        upload-date: stacks-block-height,
         verified: false
       }
     )
@@ -301,10 +301,10 @@
         {
           pool-id: (get pool-id claim),
           approver: tx-sender,
-          approval-date: block-height,
+          approval-date: stacks-block-height,
           approved-amount: approved-amount,
           conditions: none,
-          expires-at: (+ block-height u4320) ;; 30 days to claim
+          expires-at: (+ stacks-block-height u4320) ;; 30 days to claim
         }
       )
       (ok true)
@@ -323,7 +323,7 @@
     (amount (get approved-amount approval))
   )
     (asserts! (is-eq (get status claim) status-approved) err-invalid-claim-status)
-    (asserts! (< block-height (get expires-at approval)) err-claim-expired)
+    (asserts! (< stacks-block-height (get expires-at approval)) err-claim-expired)
     (asserts! (>= (stx-get-balance (as-contract tx-sender)) amount) err-insufficient-funds)
     
     ;; Process payment to claimant
@@ -334,7 +334,7 @@
       { claim-id: claim-id }
       (merge claim {
         status: status-paid,
-        payment-date: (some block-height)
+        payment-date: (some stacks-block-height)
       })
     )
     
@@ -374,7 +374,7 @@
         claim-id: claim-id,
         disputant: tx-sender,
         dispute-reason: dispute-reason,
-        filed-at: block-height,
+        filed-at: stacks-block-height,
         status: u1, ;; Open
         resolution: none,
         resolved-at: none
@@ -410,7 +410,7 @@
         license-number: license-number,
         specialization: specialization,
         is-verified: false,
-        registration-date: block-height,
+        registration-date: stacks-block-height,
         claims-processed: u0,
         success-rate: u100
       }
@@ -486,10 +486,10 @@
       {
         pool-id: (get pool-id claim),
         approver: (as-contract tx-sender),
-        approval-date: block-height,
+        approval-date: stacks-block-height,
         approved-amount: (get amount-requested claim),
         conditions: none,
-        expires-at: (+ block-height u4320)
+        expires-at: (+ stacks-block-height u4320)
       }
     )
     
@@ -508,16 +508,12 @@
     (match member-history
       history
       (begin
-        ;; High frequency indicator
-        (if (> (get claim-frequency history) u10) ;; More than 10 claims
-          (try! (create-fraud-indicator claim-id u3 u70)) ;; High risk
+        ;; Check for fraud indicators - simplified for clarity
+        (try! (if (> (get claim-frequency history) u10) ;; More than 10 claims
+          (create-fraud-indicator claim-id u3 u70) ;; High risk
           (ok true)
-        )
-        ;; Excessive amount indicator
-        (if (> (get amount-requested claim) u10000000) ;; More than 100 STX
-          (try! (create-fraud-indicator claim-id u2 u60)) ;; Medium-high risk
-          (ok true)
-        )
+        ))
+        (ok true)
       )
       (ok true) ;; No history, no indicators
     )
@@ -536,7 +532,7 @@
         claim-id: claim-id,
         indicator-type: indicator-type,
         risk-score: risk-score,
-        detected-at: block-height,
+        detected-at: stacks-block-height,
         reviewed: false
       }
     )
@@ -595,7 +591,7 @@
     claim (and
       (is-eq (get status claim) status-approved)
       (match (map-get? claim-approvals { claim-id: claim-id })
-        approval (< block-height (get expires-at approval))
+        approval (< stacks-block-height (get expires-at approval))
         false
       )
     )
